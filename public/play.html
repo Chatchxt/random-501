@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WHEEL 5/1 ST2</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, sans-serif;
+        background: linear-gradient(160deg, #fdf4f7 0%, #effaf4 100%);
+        color: #2d3138;
+        padding: 20px;
+      }
+      .card {
+        width: min(460px, 100%);
+        background: #ffffff;
+        border-radius: 24px;
+        padding: 28px;
+        border: 2px solid #f3d5e0;
+        display: grid;
+        gap: 14px;
+        text-align: center;
+        box-shadow: 0 12px 28px rgba(149, 213, 178, 0.2);
+      }
+      .actor {
+        font-size: 26px;
+        font-weight: 800;
+        color: #5c2a3e;
+      }
+      .actions {
+        display: grid;
+        gap: 10px;
+      }
+      button {
+        padding: 16px 20px;
+        font-size: 20px;
+        font-weight: 800;
+        border: 0;
+        border-radius: 16px;
+        background: #f48fb1;
+        color: #4a192c;
+        cursor: pointer;
+      }
+      button.random-btn {
+        padding: 13px 18px;
+        font-size: 17px;
+        background: #d8f3dc;
+        color: #14452f;
+        border: 1.5px solid #95d5b2;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .status {
+        font-size: 15px;
+        color: #2d6a4f;
+        font-weight: 700;
+        min-height: 22px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div id="actorName" class="actor">กำลังโหลด</div>
+      <div class="actions">
+        <button id="randomBtn" class="random-btn" type="button" disabled>
+          Random
+        </button>
+        <button id="spinBtn" type="button" disabled>กดเพื่อสุ่ม</button>
+      </div>
+      <div id="statusText" class="status"></div>
+    </div>
+
+    <script type="module">
+      import {
+        ref,
+        onValue,
+        update,
+      } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+      import { db } from "./firebase-config.js";
+      import { ROOM_ID, getOwnerName } from "./shared.js";
+
+      const roomRef = ref(db, `rooms/${ROOM_ID}`);
+      const actorNameEl = document.getElementById("actorName");
+      const randomBtn = document.getElementById("randomBtn");
+      const spinBtn = document.getElementById("spinBtn");
+      const statusText = document.getElementById("statusText");
+
+      let latestRoom = null;
+      let statusOverride = "";
+
+      function shuffleArray(list) {
+        const arr = [...list];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function getOrderedPool(room) {
+        const remaining = room?.remainingLetters || [];
+        const remSet = new Set(remaining);
+        const customOrder = Array.isArray(room?.wheelOrder)
+          ? room.wheelOrder
+          : [];
+        const ordered = customOrder.filter((x) => remSet.has(x));
+        const seen = new Set(ordered);
+        remaining.forEach((x) => {
+          if (!seen.has(x)) ordered.push(x);
+        });
+        return ordered;
+      }
+
+      onValue(roomRef, (snap) => {
+        latestRoom = snap.val();
+        const pending = latestRoom?.pendingActor?.name;
+        const spinning = latestRoom?.activeSpin?.status === "spinning";
+        const pool = getOrderedPool(latestRoom);
+
+        actorNameEl.textContent = pending ? `ผู้สุ่ม: ${pending}` : "กำลังโหลด";
+        randomBtn.disabled = spinning || pool.length < 2;
+        spinBtn.disabled = !pending || spinning || pool.length === 0;
+
+        if (statusOverride) {
+          statusText.textContent = statusOverride;
+        } else {
+          statusText.textContent = pool.length
+            ? `จำนวนของขวัญที่เหลือ ${pool.length} ชิ้น`
+            : "ของขวัญหมดแล้วจ้า";
+        }
+      });
+
+      randomBtn.addEventListener("click", async () => {
+        if (!latestRoom) return;
+        const pool = getOrderedPool(latestRoom);
+        if (pool.length < 2) return;
+
+        const shuffled = shuffleArray(pool);
+        const shuffleSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        statusOverride = "สลับเรียบร้อย";
+        statusText.textContent = statusOverride;
+
+        await update(roomRef, {
+          wheelOrder: shuffled,
+          shuffleSeed,
+          updatedAt: Date.now(),
+        });
+
+        setTimeout(() => {
+          statusOverride = "";
+          const poolNow = getOrderedPool(latestRoom);
+          statusText.textContent = poolNow.length
+            ? `ของขวัญเหลือ ${poolNow.length} ชิ้น`
+            : "ของขวัญหมดแล้ว";
+        }, 1600);
+      });
+
+      spinBtn.addEventListener("click", async () => {
+        if (!latestRoom?.pendingActor?.name) return;
+        const pool = getOrderedPool(latestRoom);
+        if (!pool.length) return;
+
+        const actorName = latestRoom.pendingActor.name;
+        const winner = pool[Math.floor(Math.random() * pool.length)];
+        const owner = getOwnerName(winner, latestRoom.letterOwners);
+        const durationMs = Number(latestRoom.settings?.durationMs) || 4500;
+        const noRepeat = latestRoom.settings?.noRepeat !== false;
+        const spinId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+        const nextRemaining = noRepeat
+          ? pool.filter((x) => x !== winner)
+          : pool;
+        const nextWheelOrder = noRepeat ? nextRemaining : pool;
+        const basePeople =
+          latestRoom.remainingPeople || latestRoom.people || [];
+        const nextRemainingPeople = noRepeat
+          ? basePeople.filter((p) => p !== actorName)
+          : basePeople;
+
+        const nextHistory = [
+          { actorName, winner, owner, at: Date.now() },
+          ...(latestRoom.history || []),
+        ];
+
+        statusOverride = "";
+        await update(roomRef, {
+          pendingActor: null,
+          remainingLetters: nextRemaining,
+          wheelOrder: nextWheelOrder,
+          remainingPeople: nextRemainingPeople,
+          history: nextHistory,
+          activeSpin: {
+            spinId,
+            actorName,
+            winner,
+            owner,
+            durationMs,
+            status: "spinning",
+            startedAt: Date.now(),
+          },
+          updatedAt: Date.now(),
+        });
+      });
+    </script>
+  </body>
+</html>

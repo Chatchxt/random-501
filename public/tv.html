@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TV - วงล้อจับฉลาก ม.5/1</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, sans-serif;
+        background: linear-gradient(155deg, #fdf4f7 0%, #effaf4 100%);
+        color: #2d3138;
+      }
+      .stage {
+        display: grid;
+        gap: 18px;
+        justify-items: center;
+        padding: 24px;
+      }
+      .banner {
+        background: #ffffff;
+        border: 2px solid #f3d5e0;
+        border-radius: 999px;
+        padding: 12px 26px;
+        font-size: 24px;
+        font-weight: 800;
+        color: #5c2a3e;
+        box-shadow: 0 10px 24px rgba(149, 213, 178, 0.22);
+        text-align: center;
+      }
+      .wheel-wrap {
+        position: relative;
+        width: min(76vw, 540px);
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+      }
+      .pointer {
+        position: absolute;
+        top: -14px;
+        z-index: 5;
+        width: 0;
+        height: 0;
+        border-left: 20px solid transparent;
+        border-right: 20px solid transparent;
+        border-top: 38px solid #e11d48;
+        filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 16px 40px rgba(92, 42, 62, 0.16);
+        transition: transform cubic-bezier(0.14, 0.88, 0.22, 1);
+      }
+      .result-box {
+        min-height: 54px;
+        font-size: 28px;
+        font-weight: 800;
+        color: #14452f;
+        text-align: center;
+      }
+      .sound-btn {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        border: 0;
+        background: #b7e4c7;
+        color: #14452f;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div id="banner" class="banner">กำลังโหลด</div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas" width="700" height="700"></canvas>
+      </div>
+      <div id="resultBox" class="result-box"></div>
+    </div>
+    <button id="soundBtn" class="sound-btn" type="button">
+      เสียง:(แตะ 1 ครั้ง)
+    </button>
+
+    <script type="module">
+      import {
+        ref,
+        onValue,
+        set,
+      } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+      import { db } from "./firebase-config.js";
+      import {
+        ROOM_ID,
+        createInitialRoomState,
+        calcTargetAngle,
+        getOwnerName,
+      } from "./shared.js";
+
+      const roomRef = ref(db, `rooms/${ROOM_ID}`);
+      const canvas = document.getElementById("wheelCanvas");
+      const ctx = canvas.getContext("2d");
+      const banner = document.getElementById("banner");
+      const resultBox = document.getElementById("resultBox");
+      const soundBtn = document.getElementById("soundBtn");
+
+      const PALETTE = [
+        "#fce4ec",
+        "#d8f3dc",
+        "#fff0f5",
+        "#e9f7ef",
+        "#f8bbd0",
+        "#b7e4c7",
+      ];
+      const wheelAudio = new Audio("./sounds/spin.mp3");
+      wheelAudio.preload = "auto";
+
+      let audioUnlocked = false;
+      let currentAngle = 0;
+      let lastSpinId = null;
+      let lastShuffleSeed = null;
+      let spinTimer = null;
+      let isAnimatingSpin = false;
+      let lockedResult = null;
+
+      function unlockAudio() {
+        if (audioUnlocked) return;
+        wheelAudio
+          .play()
+          .then(() => {
+            wheelAudio.pause();
+            wheelAudio.currentTime = 0;
+            audioUnlocked = true;
+            soundBtn.textContent = "เสียง: เปิดแล้ว";
+          })
+          .catch(() => {});
+      }
+
+      window.addEventListener("pointerdown", unlockAudio, { once: true });
+      soundBtn.addEventListener("click", unlockAudio);
+
+      function getSlices(room) {
+        const base = room.remainingLetters?.length
+          ? room.remainingLetters
+          : room.letters || [];
+        const baseSet = new Set(base);
+        const customOrder = Array.isArray(room.wheelOrder)
+          ? room.wheelOrder
+          : [];
+        const ordered = customOrder.filter((x) => baseSet.has(x));
+        const seen = new Set(ordered);
+        base.forEach((x) => {
+          if (!seen.has(x)) ordered.push(x);
+        });
+        return ordered;
+      }
+
+      function drawWheel(slices) {
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const r = cx - 8;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (!slices.length) {
+          ctx.fillStyle = "#fce4ec";
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+
+        const step = (Math.PI * 2) / slices.length;
+        slices.forEach((label, i) => {
+          const start = i * step - Math.PI / 2;
+          const end = start + step;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, start, end);
+          ctx.closePath();
+          ctx.fillStyle = PALETTE[i % PALETTE.length];
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(start + step / 2);
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#3b232d";
+          ctx.font = "700 20px system-ui, sans-serif";
+          ctx.fillText(label, r - 18, 7);
+          ctx.restore();
+        });
+      }
+
+      function renderResult(entry, ownersMap) {
+        if (!entry?.actorName || !entry?.winner) return false;
+        const owner = entry.owner || getOwnerName(entry.winner, ownersMap);
+        banner.textContent = `${entry.actorName} สุ่มได้ ${entry.winner}`;
+        resultBox.textContent = owner ? `ได้ของขวัญจาก: ${owner}` : "";
+        return true;
+      }
+
+      onValue(roomRef, async (snap) => {
+        const room = snap.val();
+        if (!room) {
+          await set(roomRef, createInitialRoomState());
+          return;
+        }
+
+        const slices = getSlices(room);
+        const spin = room.activeSpin;
+        const isSpinningNow =
+          spin?.status === "spinning" &&
+          spin.spinId &&
+          spin.spinId !== lastSpinId;
+
+        if (
+          !isSpinningNow &&
+          room.shuffleSeed &&
+          room.shuffleSeed !== lastShuffleSeed
+        ) {
+          lastShuffleSeed = room.shuffleSeed;
+          currentAngle = 0;
+          canvas.style.transitionDuration = "0ms";
+          canvas.style.transform = "rotate(0deg)";
+          resultBox.textContent = "";
+          if (!room.pendingActor?.name) lockedResult = null;
+        }
+
+        drawWheel(slices);
+
+        if (isSpinningNow) {
+          lastSpinId = spin.spinId;
+          isAnimatingSpin = true;
+          lockedResult = {
+            actorName: spin.actorName,
+            winner: spin.winner,
+            owner: spin.owner || getOwnerName(spin.winner, room.letterOwners),
+          };
+          clearTimeout(spinTimer);
+          resultBox.textContent = "";
+          banner.textContent = ` ${spin.actorName}   กำลังสุ่ม `;
+
+          const duration = Number(spin.durationMs) || 4500;
+          const targetAngle = calcTargetAngle(
+            slices,
+            spin.winner,
+            currentAngle,
+            6,
+          );
+
+          wheelAudio.pause();
+          wheelAudio.currentTime = 0;
+          wheelAudio.play().catch(() => {});
+
+          canvas.style.transitionDuration = `${duration}ms`;
+          canvas.style.transform = `rotate(${targetAngle}deg)`;
+          currentAngle = targetAngle;
+
+          spinTimer = setTimeout(() => {
+            isAnimatingSpin = false;
+            renderResult(lockedResult, room.letterOwners);
+          }, duration);
+          return;
+        }
+
+        if (isAnimatingSpin) return;
+
+        if (room.pendingActor?.name) {
+          lockedResult = null;
+          resultBox.textContent = "";
+          banner.textContent = `ผู้สุ่ม: ${room.pendingActor.name}`;
+          return;
+        }
+
+        if (lockedResult && renderResult(lockedResult, room.letterOwners)) {
+          return;
+        }
+
+        if (spin?.status === "done" && renderResult(spin, room.letterOwners)) {
+          lockedResult = spin;
+          return;
+        }
+
+        const latestHist = room.history?.[0];
+        if (latestHist && renderResult(latestHist, room.letterOwners)) {
+          lockedResult = latestHist;
+          return;
+        }
+
+        banner.textContent = "กำลังโหลด";
+      });
+    </script>
+  </body>
+</html>

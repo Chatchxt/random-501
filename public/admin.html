@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin - จับฉลาก ม.5/1</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: linear-gradient(160deg, #fdf4f7 0%, #effaf4 100%);
+        color: #2d3138;
+        margin: 0;
+        padding: 24px;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        display: grid;
+        gap: 16px;
+      }
+      .panel {
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 20px;
+        display: grid;
+        gap: 12px;
+        border: 1.5px solid #f3d5e0;
+        box-shadow: 0 10px 26px rgba(149, 213, 178, 0.16);
+      }
+      h2,
+      h3 {
+        margin: 0;
+        color: #5c2a3e;
+      }
+      textarea,
+      input,
+      select {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1.5px solid #d8f3dc;
+        background: #fafdfb;
+        color: #2d3138;
+        box-sizing: border-box;
+        font-size: 15px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      @media (max-width: 760px) {
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .queue-box {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        align-items: center;
+        background: #fdf4f7;
+        padding: 14px;
+        border-radius: 14px;
+        border: 1px solid #f8bbd0;
+      }
+      .live-tag {
+        font-size: 14px;
+        color: #14452f;
+        background: #e9f7ef;
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-weight: 700;
+      }
+      .absent-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 8px;
+        max-height: 260px;
+        overflow: auto;
+        padding: 10px;
+        border-radius: 12px;
+        background: #fafdfb;
+        border: 1.5px solid #d8f3dc;
+      }
+      .absent-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        background: #ffffff;
+        border: 1px solid #eef6f0;
+        cursor: pointer;
+      }
+      .absent-item input {
+        width: auto;
+        margin: 0;
+      }
+      .absent-item.is-out {
+        background: #fce4ec;
+        border-color: #f48fb1;
+        color: #881337;
+        text-decoration: line-through;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip {
+        background: #fce4ec;
+        color: #5c2a3e;
+        padding: 6px 11px;
+        border-radius: 10px;
+        font-weight: 700;
+        border: 1px solid #f8bbd0;
+      }
+      .history-item {
+        padding: 8px 0;
+        border-bottom: 1px solid #eef6f0;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .history-item strong {
+        color: #2d6a4f;
+      }
+      .owner-tag {
+        color: #9d174d;
+        font-weight: 700;
+      }
+      .err-msg {
+        font-size: 13px;
+        color: #9f1239;
+        min-height: 18px;
+      }
+      button {
+        padding: 10px 16px;
+        border-radius: 12px;
+        border: 0;
+        font-weight: 700;
+        cursor: pointer;
+        background: #b7e4c7;
+        color: #14452f;
+      }
+      button.confirm {
+        background: #f48fb1;
+        color: #4a192c;
+        padding: 12px 18px;
+      }
+      button.warn {
+        background: #f8bbd0;
+        color: #4a192c;
+      }
+      button.danger {
+        background: #ffd6e0;
+        color: #7f1d1d;
+        border: 1px solid #f48fb1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div id="lockPanel" class="panel">
+        <h2>Admin Lock</h2>
+        <input
+          id="pinInput"
+          type="password"
+          placeholder="PIN
+          autocomplete="current-password"
+        />
+        <button id="unlockBtn" type="button">ปลดล็อก</button>
+        <div id="lockErr" class="err-msg"></div>
+      </div>
+
+      <div id="adminPanel" style="display: none; gap: 16px">
+        <div class="panel">
+          <h2>Admin - ม.5/1</h2>
+          <div class="queue-box">
+            <div>
+              <label for="queueSelect"
+                ><strong>เลือกคนที่จะให้สุ่มรอบนี้</strong></label
+              >
+              <select id="queueSelect"></select>
+            </div>
+            <button id="confirmQueueBtn" class="confirm" type="button">
+              ยืนยันส่งขึ้นทีวี
+            </button>
+          </div>
+          <div id="liveQueueStatus" class="live-tag">
+            บนทีวีตอนนี้: ยังไม่ได้ยืนยันคิว
+          </div>
+
+          <div class="row">
+            <label
+              ><input type="checkbox" id="noRepeat" checked /> ห้ามออกซ้ำ</label
+            >
+            <label
+              >เวลาหมุน (ms):
+              <input
+                id="durationMs"
+                type="number"
+                min="500"
+                step="100"
+                value="4500"
+                style="width: 120px"
+            /></label>
+            <button id="clearSpinBtn" class="warn" type="button">
+              เคลียร์สถานะหมุนค้าง
+            </button>
+            <button id="saveBtn" type="button">
+              บันทึกรายชื่อ
+            </button>
+            <button id="restoreAllBtn" class="warn" type="button">
+              คืนค่าทุกอย่าง
+            </button>
+            <button id="clearHistBtn" class="danger" type="button">
+              ล้างประวัติ
+            </button>
+          </div>
+
+          <label
+            >ตัดรายชื่อ</label
+          >
+          <div id="absentList" class="absent-list"></div>
+
+          <label>รายชื่อผู้สุ่ม</label>
+          <textarea id="peopleArea" rows="10"></textarea>
+          <label>ตัวอักษรของขวัญที่ผูกอยู่</label>
+          <textarea id="lettersArea" rows="3" readonly></textarea>
+          <label>จับคู่เจ้าของของขวัญแต่ละตัวอักษร</label>
+          <textarea id="ownersArea" rows="10"></textarea>
+        </div>
+
+        <div class="grid2">
+          <div class="panel">
+            <h3>ประวัติ (<span id="histCount">0</span>)</h3>
+            <div id="history"></div>
+          </div>
+          <div class="panel">
+            <h3>คงเหลือ (<span id="remCount">0</span>)</h3>
+            <div id="remaining" class="chips"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import {
+        ref,
+        onValue,
+        set,
+        update,
+      } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+      import { db } from "./firebase-config.js";
+      import {
+        ROOM_ID,
+        DEFAULT_LETTERS,
+        DEFAULT_PEOPLE,
+        DEFAULT_LETTER_OWNERS,
+        createInitialRoomState,
+        parseOwnersText,
+        getOwnerName,
+      } from "./shared.js";
+
+      const roomRef = ref(db, `rooms/${ROOM_ID}`);
+      const lockPanel = document.getElementById("lockPanel");
+      const adminPanel = document.getElementById("adminPanel");
+      const pinInput = document.getElementById("pinInput");
+      const unlockBtn = document.getElementById("unlockBtn");
+      const lockErr = document.getElementById("lockErr");
+      const queueSelect = document.getElementById("queueSelect");
+      const liveQueueStatus = document.getElementById("liveQueueStatus");
+      const absentList = document.getElementById("absentList");
+      const historyEl = document.getElementById("history");
+      const remainingEl = document.getElementById("remaining");
+      const histCount = document.getElementById("histCount");
+      const remCount = document.getElementById("remCount");
+      const durationInput = document.getElementById("durationMs");
+      const noRepeatInput = document.getElementById("noRepeat");
+
+      let currentRoom = null;
+      let isEditing = false;
+      let durationDirty = false;
+      let finishSpinTimer = null;
+      let scheduledSpinId = null;
+
+      function showAdmin() {
+        sessionStorage.setItem("admin_unlocked", "1");
+        lockPanel.style.display = "none";
+        adminPanel.style.display = "grid";
+        lockErr.textContent = "";
+      }
+
+      function tryUnlock() {
+        const expectedPin = String(
+          currentRoom?.settings?.adminPin ?? "501501",
+        ).trim();
+        const enteredPin = String(pinInput.value ?? "").trim();
+        if (enteredPin === expectedPin) showAdmin();
+        else lockErr.textContent = "PIN ไม่ถูกต้อง";
+      }
+
+      if (sessionStorage.getItem("admin_unlocked") === "1") showAdmin();
+      unlockBtn.addEventListener("click", tryUnlock);
+      pinInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") tryUnlock();
+      });
+
+      function findLetterForPerson(person, ownersMap = {}) {
+        const merged = { ...DEFAULT_LETTER_OWNERS, ...(ownersMap || {}) };
+        const byMap = Object.entries(merged).find(
+          ([, owner]) => owner === person,
+        )?.[0];
+        if (byMap) return byMap;
+
+        const defaultIdx = DEFAULT_PEOPLE.indexOf(person);
+        if (defaultIdx !== -1 && DEFAULT_LETTERS[defaultIdx])
+          return DEFAULT_LETTERS[defaultIdx];
+
+        if (person.includes("ครูเดียร์")) return "ม2";
+        if (person.includes("ครูชุน")) return "ช2";
+        return null;
+      }
+
+      function buildSyncPayload(
+        rawPeople,
+        ownersMap,
+        absentArr,
+        history,
+        noRepeat,
+        durationMs,
+        adminPin,
+        pendingActor = null,
+      ) {
+        const absentSet = new Set(absentArr);
+        const activePeople = rawPeople.filter((p) => !absentSet.has(p));
+        const drawnLetters = new Set((history || []).map((h) => h.winner));
+        const drawnActors = new Set((history || []).map((h) => h.actorName));
+
+        const usedLetters = new Set();
+        const activeLetters = [];
+        const syncedOwners = {};
+
+        activePeople.forEach((person) => {
+          let letter = findLetterForPerson(person, ownersMap);
+          if (!letter || usedLetters.has(letter)) {
+            const prefix = person.replace(/^\d+\.\s*/, "").slice(0, 4) || "X";
+            let candidate = prefix;
+            let n = 1;
+            while (usedLetters.has(candidate)) candidate = `${prefix}${n++}`;
+            letter = candidate;
+          }
+          usedLetters.add(letter);
+          activeLetters.push(letter);
+          syncedOwners[letter] = person;
+        });
+
+        const remainingLetters = activeLetters.filter(
+          (l) => !(noRepeat && drawnLetters.has(l)),
+        );
+        const remainingPeople = activePeople.filter(
+          (p) => !(noRepeat && drawnActors.has(p)),
+        );
+        const nextPending =
+          pendingActor?.name && activePeople.includes(pendingActor.name)
+            ? pendingActor
+            : null;
+
+        return {
+          people: activePeople,
+          absentPeople: absentArr,
+          remainingPeople,
+          letters: activeLetters,
+          remainingLetters,
+          letterOwners: syncedOwners,
+          pendingActor: nextPending,
+          settings: { noRepeat, durationMs, adminPin },
+          updatedAt: Date.now(),
+        };
+      }
+
+      function renderAbsentCheckboxes(rosterPeople, absentSet) {
+        absentList.innerHTML = "";
+        rosterPeople.forEach((person) => {
+          const isAbsent = absentSet.has(person);
+          const label = document.createElement("label");
+          label.className = `absent-item${isAbsent ? " is-out" : ""}`;
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = isAbsent;
+          cb.addEventListener("change", async () => {
+            const nextAbsent = new Set(currentRoom?.absentPeople || []);
+            if (cb.checked) nextAbsent.add(person);
+            else nextAbsent.delete(person);
+
+            const baseRoster = Array.from(
+              new Set([
+                ...(currentRoom?.people || []),
+                ...Array.from(nextAbsent),
+              ]),
+            );
+            const noRepeat = currentRoom?.settings?.noRepeat !== false;
+            const durationMs =
+              Number(currentRoom?.settings?.durationMs) || 4500;
+            const adminPin = String(
+              currentRoom?.settings?.adminPin ?? "501501",
+            ).trim();
+
+            const payload = buildSyncPayload(
+              baseRoster,
+              currentRoom?.letterOwners || {},
+              Array.from(nextAbsent),
+              currentRoom?.history || [],
+              noRepeat,
+              durationMs,
+              adminPin,
+              currentRoom?.pendingActor,
+            );
+            await update(roomRef, payload);
+          });
+
+          const span = document.createElement("span");
+          span.textContent = person;
+          label.append(cb, span);
+          absentList.appendChild(label);
+        });
+      }
+
+      async function persistDurationAndRepeat() {
+        const parsed = Number(durationInput.value);
+        const durationMs =
+          Number.isFinite(parsed) && parsed >= 500 ? Math.round(parsed) : 4500;
+        const noRepeat = noRepeatInput.checked;
+        const adminPin = String(
+          currentRoom?.settings?.adminPin ?? "501501",
+        ).trim();
+
+        durationInput.value = durationMs;
+        durationDirty = false;
+        await update(roomRef, {
+          settings: {
+            ...(currentRoom?.settings || {}),
+            noRepeat,
+            durationMs,
+            adminPin,
+          },
+          updatedAt: Date.now(),
+        });
+      }
+
+      async function markSpinDone(spin) {
+        if (!spin) return;
+        await update(roomRef, {
+          activeSpin: { ...spin, status: "done", finishedAt: Date.now() },
+          updatedAt: Date.now(),
+        });
+      }
+
+      onValue(
+        roomRef,
+        async (snap) => {
+          const data = snap.val();
+          if (!data) {
+            await set(roomRef, createInitialRoomState());
+            return;
+          }
+          currentRoom = data;
+
+          const spin = data.activeSpin;
+          if (spin?.status === "spinning") {
+            const duration = Number(spin.durationMs) || 4500;
+            const startedAt = Number(spin.startedAt) || Date.now();
+            const remainingMs = Math.max(
+              0,
+              startedAt + duration + 300 - Date.now(),
+            );
+
+            if (remainingMs === 0) await markSpinDone(spin);
+            else if (scheduledSpinId !== spin.spinId) {
+              scheduledSpinId = spin.spinId;
+              clearTimeout(finishSpinTimer);
+              finishSpinTimer = setTimeout(() => {
+                markSpinDone(spin).catch(() => {});
+              }, remainingMs);
+            }
+          } else {
+            scheduledSpinId = null;
+            clearTimeout(finishSpinTimer);
+          }
+
+          const people = data.people || [];
+          const absentArr = data.absentPeople || [];
+          const absentSet = new Set(absentArr);
+          const rosterPeople = Array.from(new Set([...people, ...absentArr]));
+          const drawnActors = new Set(
+            (data.history || []).map((h) => h.actorName),
+          );
+          const noRepeat = data.settings?.noRepeat !== false;
+          const eligiblePeople = people.filter(
+            (p) => !absentSet.has(p) && !(noRepeat && drawnActors.has(p)),
+          );
+
+          renderAbsentCheckboxes(rosterPeople, absentSet);
+
+          const prevSelected = queueSelect.value;
+          queueSelect.innerHTML = eligiblePeople
+            .map((p) => `<option value="${p}">${p}</option>`)
+            .join("");
+          if (eligiblePeople.includes(prevSelected))
+            queueSelect.value = prevSelected;
+
+          const pending = data.pendingActor?.name;
+          const spinning = spin?.status === "spinning";
+          liveQueueStatus.textContent = spinning
+            ? `กำลังหมุนให้ ${spin.actorName}...`
+            : pending
+              ? `บนทีวีตอนนี้: ${pending} (พร้อมกดสุ่ม)`
+              : "บนทีวีตอนนี้: ยังไม่ได้ยืนยันคิว";
+
+          const ownersMap = data.letterOwners || {};
+          const hist = data.history || [];
+          histCount.textContent = hist.length;
+          historyEl.innerHTML = hist
+            .map((h) => {
+              const owner = h.owner || getOwnerName(h.winner, ownersMap);
+              const ownerText = owner
+                ? ` <span class="owner-tag">(ของ ${owner})</span>`
+                : "";
+              return `<div class="history-item">${h.actorName} ได้ของ <strong>${h.winner}</strong>${ownerText}</div>`;
+            })
+            .join("");
+
+          const rem = data.remainingLetters || [];
+          remCount.textContent = rem.length;
+          remainingEl.innerHTML = rem
+            .map((x) => `<span class="chip">${x}</span>`)
+            .join("");
+
+          if (!durationDirty && document.activeElement !== durationInput) {
+            durationInput.value = Number(data.settings?.durationMs) || 4500;
+          }
+          if (document.activeElement !== noRepeatInput)
+            noRepeatInput.checked = noRepeat;
+
+          if (isEditing) return;
+          const letters = data.letters || [];
+          document.getElementById("peopleArea").value = people.join("\n");
+          document.getElementById("lettersArea").value = letters.join(", ");
+          document.getElementById("ownersArea").value = letters
+            .map((l) => `${l}: ${ownersMap[l] || ""}`)
+            .join("\n");
+        },
+        (err) => {
+          lockErr.textContent = `โหลดข้อมูลไม่สำเร็จ: ${err.message}`;
+        },
+      );
+
+      durationInput.addEventListener("input", () => {
+        durationDirty = true;
+      });
+      durationInput.addEventListener("change", () => {
+        persistDurationAndRepeat().catch(() => {});
+      });
+      durationInput.addEventListener("blur", () => {
+        if (durationDirty) persistDurationAndRepeat().catch(() => {});
+      });
+      noRepeatInput.addEventListener("change", () => {
+        persistDurationAndRepeat().catch(() => {});
+      });
+
+      document
+        .getElementById("clearSpinBtn")
+        .addEventListener("click", async () => {
+          clearTimeout(finishSpinTimer);
+          scheduledSpinId = null;
+          await update(roomRef, { activeSpin: null, updatedAt: Date.now() });
+        });
+
+      document
+        .getElementById("confirmQueueBtn")
+        .addEventListener("click", async () => {
+          if (durationDirty) await persistDurationAndRepeat();
+          const name = queueSelect.value;
+          if (!name) return;
+          await update(roomRef, {
+            pendingActor: { name, confirmedAt: Date.now() },
+            updatedAt: Date.now(),
+          });
+        });
+
+      ["peopleArea", "ownersArea"].forEach((id) => {
+        document.getElementById(id).addEventListener("focus", () => {
+          isEditing = true;
+        });
+        document.getElementById(id).addEventListener("blur", () => {
+          isEditing = false;
+        });
+      });
+
+      document.getElementById("saveBtn").addEventListener("click", async () => {
+        const people = document
+          .getElementById("peopleArea")
+          .value.split("\n")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const parsedOwners = parseOwnersText(
+          document.getElementById("ownersArea").value,
+        );
+        const absentArr = (currentRoom?.absentPeople || []).filter(
+          (p) => !people.includes(p),
+        );
+        const noRepeat = noRepeatInput.checked;
+        const parsed = Number(durationInput.value);
+        const durationMs =
+          Number.isFinite(parsed) && parsed >= 500 ? Math.round(parsed) : 4500;
+        const adminPin = String(
+          currentRoom?.settings?.adminPin ?? "501501",
+        ).trim();
+
+        const payload = buildSyncPayload(
+          people,
+          parsedOwners,
+          absentArr,
+          currentRoom?.history || [],
+          noRepeat,
+          durationMs,
+          adminPin,
+          currentRoom?.pendingActor,
+        );
+        durationDirty = false;
+        await update(roomRef, payload);
+        isEditing = false;
+        alert("บันทึกและซิงก์ทุกช่องเรียบร้อยแล้ว");
+      });
+
+      document
+        .getElementById("restoreAllBtn")
+        .addEventListener("click", async () => {
+          const pin = String(
+            currentRoom?.settings?.adminPin ?? "501501",
+          ).trim();
+          const parsed = Number(durationInput.value);
+          const dur =
+            Number.isFinite(parsed) && parsed >= 500
+              ? Math.round(parsed)
+              : Number(currentRoom?.settings?.durationMs) || 4500;
+          const nr = noRepeatInput.checked;
+          durationDirty = false;
+          await set(
+            roomRef,
+            createInitialRoomState(pin, dur, nr, DEFAULT_LETTER_OWNERS),
+          );
+          isEditing = false;
+          alert("คืนค่าชื่อ 5/1 + ครู + ตัวอักษรครบเดิมแล้ว");
+        });
+
+      document
+        .getElementById("clearHistBtn")
+        .addEventListener("click", async () => {
+          const absentArr = currentRoom?.absentPeople || [];
+          const baseRoster = Array.from(
+            new Set([...(currentRoom?.people || []), ...absentArr]),
+          );
+          const noRepeat = noRepeatInput.checked;
+          const durationMs = Number(currentRoom?.settings?.durationMs) || 4500;
+          const adminPin = String(
+            currentRoom?.settings?.adminPin ?? "501501",
+          ).trim();
+
+          const payload = buildSyncPayload(
+            baseRoster,
+            currentRoom?.letterOwners || {},
+            absentArr,
+            [],
+            noRepeat,
+            durationMs,
+            adminPin,
+            null,
+          );
+          await update(roomRef, { ...payload, history: [], activeSpin: null });
+          alert("ล้างประวัติและซิงก์รายชื่อใหม่แล้ว");
+        });
+    </script>
+  </body>
+</html>
