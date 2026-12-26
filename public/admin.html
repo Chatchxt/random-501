@@ -62,13 +62,18 @@
       }
       .queue-box {
         display: grid;
-        grid-template-columns: 1fr auto;
+        grid-template-columns: 1fr auto auto;
         gap: 10px;
         align-items: center;
         background: #fdf4f7;
         padding: 14px;
         border-radius: 14px;
         border: 1px solid #f8bbd0;
+      }
+      @media (max-width: 760px) {
+        .queue-box {
+          grid-template-columns: 1fr;
+        }
       }
       .live-tag {
         font-size: 14px;
@@ -150,6 +155,12 @@
         background: #b7e4c7;
         color: #14452f;
       }
+      button.random-person {
+        background: #d8f3dc;
+        color: #14452f;
+        border: 1.5px solid #95d5b2;
+        padding: 12px 16px;
+      }
       button.confirm {
         background: #f48fb1;
         color: #4a192c;
@@ -173,7 +184,7 @@
         <input
           id="pinInput"
           type="password"
-          placeholder="PIN
+          placeholder="PIN (เริ่มต้น 501501)"
           autocomplete="current-password"
         />
         <button id="unlockBtn" type="button">ปลดล็อก</button>
@@ -190,6 +201,9 @@
               >
               <select id="queueSelect"></select>
             </div>
+            <button id="randomPersonBtn" class="random-person" type="button">
+              สุ่มคนเข้าคิว
+            </button>
             <button id="confirmQueueBtn" class="confirm" type="button">
               ยืนยันส่งขึ้นทีวี
             </button>
@@ -216,10 +230,10 @@
               เคลียร์สถานะหมุนค้าง
             </button>
             <button id="saveBtn" type="button">
-              บันทึกรายชื่อ
+              บันทึกรายชื่อ/ตั้งค่า (ซิงก์ทุกช่อง)
             </button>
             <button id="restoreAllBtn" class="warn" type="button">
-              คืนค่าทุกอย่าง
+              คืนค่าชื่อ + ตัวอักษรครบเดิม
             </button>
             <button id="clearHistBtn" class="danger" type="button">
               ล้างประวัติ
@@ -227,15 +241,16 @@
           </div>
 
           <label
-            >ตัดรายชื่อ</label
+            >ติ๊กชื่อเพื่อนที่ไม่มา (ตัดออกทันทีทั้งรายชื่อผู้สุ่ม ตัวอักษร
+            จับคู่เจ้าของ และยอดคงเหลือ)</label
           >
           <div id="absentList" class="absent-list"></div>
 
-          <label>รายชื่อผู้สุ่ม</label>
+          <label>รายชื่อผู้สุ่ม (1 บรรทัด / คน)</label>
           <textarea id="peopleArea" rows="10"></textarea>
-          <label>ตัวอักษรของขวัญที่ผูกอยู่</label>
+          <label>ตัวอักษรของขวัญที่ผูกอยู่ (อัปเดตตามรายชื่ออัตโนมัติ)</label>
           <textarea id="lettersArea" rows="3" readonly></textarea>
-          <label>จับคู่เจ้าของของขวัญแต่ละตัวอักษร</label>
+          <label>จับคู่เจ้าของของขวัญแต่ละตัวอักษร (1 บรรทัด / ตัว)</label>
           <textarea id="ownersArea" rows="10"></textarea>
         </div>
 
@@ -277,6 +292,7 @@
       const unlockBtn = document.getElementById("unlockBtn");
       const lockErr = document.getElementById("lockErr");
       const queueSelect = document.getElementById("queueSelect");
+      const randomPersonBtn = document.getElementById("randomPersonBtn");
       const liveQueueStatus = document.getElementById("liveQueueStatus");
       const absentList = document.getElementById("absentList");
       const historyEl = document.getElementById("history");
@@ -328,6 +344,18 @@
         if (person.includes("ครูเดียร์")) return "ม2";
         if (person.includes("ครูชุน")) return "ช2";
         return null;
+      }
+
+      function getEligiblePeople(data) {
+        const people = data?.people || [];
+        const absentSet = new Set(data?.absentPeople || []);
+        const drawnActors = new Set(
+          (data?.history || []).map((h) => h.actorName),
+        );
+        const noRepeat = data?.settings?.noRepeat !== false;
+        return people.filter(
+          (p) => !absentSet.has(p) && !(noRepeat && drawnActors.has(p)),
+        );
       }
 
       function buildSyncPayload(
@@ -501,13 +529,8 @@
           const absentArr = data.absentPeople || [];
           const absentSet = new Set(absentArr);
           const rosterPeople = Array.from(new Set([...people, ...absentArr]));
-          const drawnActors = new Set(
-            (data.history || []).map((h) => h.actorName),
-          );
           const noRepeat = data.settings?.noRepeat !== false;
-          const eligiblePeople = people.filter(
-            (p) => !absentSet.has(p) && !(noRepeat && drawnActors.has(p)),
-          );
+          const eligiblePeople = getEligiblePeople(data);
 
           renderAbsentCheckboxes(rosterPeople, absentSet);
 
@@ -517,6 +540,7 @@
             .join("");
           if (eligiblePeople.includes(prevSelected))
             queueSelect.value = prevSelected;
+          randomPersonBtn.disabled = eligiblePeople.length === 0;
 
           const pending = data.pendingActor?.name;
           const spinning = spin?.status === "spinning";
@@ -560,7 +584,7 @@
             .join("\n");
         },
         (err) => {
-          lockErr.textContent = `โหลดข้อมูลไม่สำเร็จ: ${err.message}`;
+          lockErr.textContent = `โหลดข้อมูลห้องไม่สำเร็จ: ${err.message}`;
         },
       );
 
@@ -575,6 +599,18 @@
       });
       noRepeatInput.addEventListener("change", () => {
         persistDurationAndRepeat().catch(() => {});
+      });
+
+      randomPersonBtn.addEventListener("click", () => {
+        const eligible = getEligiblePeople(currentRoom);
+        if (!eligible.length) return;
+        const candidates =
+          eligible.length > 1
+            ? eligible.filter((p) => p !== queueSelect.value)
+            : eligible;
+        const picked =
+          candidates[Math.floor(Math.random() * candidates.length)];
+        queueSelect.value = picked;
       });
 
       document

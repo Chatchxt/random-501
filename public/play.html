@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>WHEEL 5/1 ST2</title>
+    <title>Play - จับฉลาก ม.5/1</title>
     <style>
       body {
         margin: 0;
@@ -66,12 +66,12 @@
   </head>
   <body>
     <div class="card">
-      <div id="actorName" class="actor">กำลังโหลด</div>
+      <div id="actorName" class="actor">รอแอดมินยืนยันคิว</div>
       <div class="actions">
         <button id="randomBtn" class="random-btn" type="button" disabled>
-          Random
+          Random สลับช่องวงล้อ
         </button>
-        <button id="spinBtn" type="button" disabled>กดเพื่อสุ่ม</button>
+        <button id="spinBtn" type="button" disabled>กดสุ่มวงล้อ</button>
       </div>
       <div id="statusText" class="status"></div>
     </div>
@@ -123,7 +123,9 @@
         const spinning = latestRoom?.activeSpin?.status === "spinning";
         const pool = getOrderedPool(latestRoom);
 
-        actorNameEl.textContent = pending ? `ผู้สุ่ม: ${pending}` : "กำลังโหลด";
+        actorNameEl.textContent = pending
+          ? `คิวของ: ${pending}`
+          : "รอแอดมินยืนยันคิว";
         randomBtn.disabled = spinning || pool.length < 2;
         spinBtn.disabled = !pending || spinning || pool.length === 0;
 
@@ -131,8 +133,8 @@
           statusText.textContent = statusOverride;
         } else {
           statusText.textContent = pool.length
-            ? `จำนวนของขวัญที่เหลือ ${pool.length} ชิ้น`
-            : "ของขวัญหมดแล้วจ้า";
+            ? `ซองคงเหลือ ${pool.length} ซอง`
+            : "หมดซองแล้ว";
         }
       });
 
@@ -143,7 +145,7 @@
 
         const shuffled = shuffleArray(pool);
         const shuffleSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        statusOverride = "สลับเรียบร้อย";
+        statusOverride = "สับลำดับวงล้อบนทีวีแล้ว!";
         statusText.textContent = statusOverride;
 
         await update(roomRef, {
@@ -156,8 +158,8 @@
           statusOverride = "";
           const poolNow = getOrderedPool(latestRoom);
           statusText.textContent = poolNow.length
-            ? `ของขวัญเหลือ ${poolNow.length} ชิ้น`
-            : "ของขวัญหมดแล้ว";
+            ? `ซองคงเหลือ ${poolNow.length} ซอง`
+            : "หมดซองแล้ว";
         }, 1600);
       });
 
@@ -176,7 +178,6 @@
         const nextRemaining = noRepeat
           ? pool.filter((x) => x !== winner)
           : pool;
-        const nextWheelOrder = noRepeat ? nextRemaining : pool;
         const basePeople =
           latestRoom.remainingPeople || latestRoom.people || [];
         const nextRemainingPeople = noRepeat
@@ -192,7 +193,6 @@
         await update(roomRef, {
           pendingActor: null,
           remainingLetters: nextRemaining,
-          wheelOrder: nextWheelOrder,
           remainingPeople: nextRemainingPeople,
           history: nextHistory,
           activeSpin: {

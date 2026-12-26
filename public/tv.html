@@ -101,7 +101,6 @@
       import {
         ROOM_ID,
         createInitialRoomState,
-        calcTargetAngle,
         getOwnerName,
       } from "./shared.js";
 
@@ -127,9 +126,11 @@
       let currentAngle = 0;
       let lastSpinId = null;
       let lastShuffleSeed = null;
+      let lastPendingActor = null;
       let spinTimer = null;
       let isAnimatingSpin = false;
       let lockedResult = null;
+      let frozenSlices = null;
 
       function unlockAudio() {
         if (audioUnlocked) return;
@@ -161,6 +162,27 @@
           if (!seen.has(x)) ordered.push(x);
         });
         return ordered;
+      }
+
+      function getDisplaySlices(room, activeWinner) {
+        if (frozenSlices?.length) return frozenSlices;
+        const slices = getSlices(room);
+        if (activeWinner && !slices.includes(activeWinner)) {
+          return [...slices, activeWinner];
+        }
+        return slices;
+      }
+
+      function calcAlignedTargetAngle(slices, winner, fromAngle, spins = 6) {
+        if (!slices.length) return fromAngle;
+        const idx = slices.indexOf(winner);
+        const safeIdx = idx >= 0 ? idx : 0;
+        const sliceDeg = 360 / slices.length;
+        const centerDeg = safeIdx * sliceDeg + sliceDeg / 2;
+        const desiredMod = (360 - (centerDeg % 360)) % 360;
+        const currentMod = ((fromAngle % 360) + 360) % 360;
+        const deltaMod = (desiredMod - currentMod + 360) % 360;
+        return fromAngle + spins * 360 + deltaMod;
       }
 
       function drawWheel(slices) {
@@ -205,7 +227,7 @@
       function renderResult(entry, ownersMap) {
         if (!entry?.actorName || !entry?.winner) return false;
         const owner = entry.owner || getOwnerName(entry.winner, ownersMap);
-        banner.textContent = `${entry.actorName} สุ่มได้ ${entry.winner}`;
+        banner.textContent = `${entry.actorName} สุ่มได้ของ ${entry.winner}`;
         resultBox.textContent = owner ? `ได้ของขวัญจาก: ${owner}` : "";
         return true;
       }
@@ -217,31 +239,40 @@
           return;
         }
 
-        const slices = getSlices(room);
         const spin = room.activeSpin;
-        const isSpinningNow =
+        const pendingName = room.pendingActor?.name || null;
+        const isNewSpin =
           spin?.status === "spinning" &&
           spin.spinId &&
           spin.spinId !== lastSpinId;
 
+        if (pendingName && pendingName !== lastPendingActor) {
+          lastPendingActor = pendingName;
+          frozenSlices = null;
+          lockedResult = null;
+        } else if (!pendingName) {
+          lastPendingActor = null;
+        }
+
         if (
-          !isSpinningNow &&
+          !isNewSpin &&
           room.shuffleSeed &&
           room.shuffleSeed !== lastShuffleSeed
         ) {
           lastShuffleSeed = room.shuffleSeed;
+          frozenSlices = null;
           currentAngle = 0;
           canvas.style.transitionDuration = "0ms";
           canvas.style.transform = "rotate(0deg)";
           resultBox.textContent = "";
-          if (!room.pendingActor?.name) lockedResult = null;
+          if (!pendingName) lockedResult = null;
         }
 
-        drawWheel(slices);
-
-        if (isSpinningNow) {
+        if (isNewSpin) {
           lastSpinId = spin.spinId;
           isAnimatingSpin = true;
+          const slices = getDisplaySlices(room, spin.winner);
+          frozenSlices = [...slices];
           lockedResult = {
             actorName: spin.actorName,
             winner: spin.winner,
@@ -249,10 +280,12 @@
           };
           clearTimeout(spinTimer);
           resultBox.textContent = "";
-          banner.textContent = ` ${spin.actorName}   กำลังสุ่ม `;
+          banner.textContent = ` ${spin.actorName}กำลังสุ่ม `;
+
+          drawWheel(slices);
 
           const duration = Number(spin.durationMs) || 4500;
-          const targetAngle = calcTargetAngle(
+          const targetAngle = calcAlignedTargetAngle(
             slices,
             spin.winner,
             currentAngle,
@@ -274,12 +307,15 @@
           return;
         }
 
+        const activeWinner = lockedResult?.winner || spin?.winner || null;
+        const slices = getDisplaySlices(room, activeWinner);
+        drawWheel(slices);
+
         if (isAnimatingSpin) return;
 
-        if (room.pendingActor?.name) {
-          lockedResult = null;
+        if (pendingName) {
           resultBox.textContent = "";
-          banner.textContent = `ผู้สุ่ม: ${room.pendingActor.name}`;
+          banner.textContent = `ผู้สุ่ม: ${pendingName}`;
           return;
         }
 
