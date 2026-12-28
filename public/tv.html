@@ -31,6 +31,11 @@
         box-shadow: 0 10px 24px rgba(149, 213, 178, 0.22);
         text-align: center;
       }
+      .banner.rolling {
+        background: #fff0f5;
+        border-color: #f48fb1;
+        color: #9d174d;
+      }
       .wheel-wrap {
         position: relative;
         width: min(76vw, 540px);
@@ -227,7 +232,8 @@
       function renderResult(entry, ownersMap) {
         if (!entry?.actorName || !entry?.winner) return false;
         const owner = entry.owner || getOwnerName(entry.winner, ownersMap);
-        banner.textContent = `${entry.actorName} สุ่มได้ของ ${entry.winner}`;
+        banner.className = "banner";
+        banner.textContent = `${entry.actorName} สุ่มได้ ${entry.winner}`;
         resultBox.textContent = owner ? `ได้ของขวัญจาก: ${owner}` : "";
         return true;
       }
@@ -240,6 +246,7 @@
         }
 
         const spin = room.activeSpin;
+        const roll = room.personRoll;
         const pendingName = room.pendingActor?.name || null;
         const isNewSpin =
           spin?.status === "spinning" &&
@@ -280,7 +287,8 @@
           };
           clearTimeout(spinTimer);
           resultBox.textContent = "";
-          banner.textContent = ` ${spin.actorName}กำลังสุ่ม `;
+          banner.className = "banner";
+          banner.textContent = `${spin.actorName} กำลังสุ่ม`;
 
           drawWheel(slices);
 
@@ -313,12 +321,33 @@
 
         if (isAnimatingSpin) return;
 
-        if (pendingName) {
+        // 1) กำลังสุ่มคนเข้าคิวจากหน้าแอดมิน -> แสดงชื่อวิ่งบนแบนเนอร์ทีวีทันที
+        if (roll?.status === "rolling" && roll.name) {
+          lockedResult = null;
           resultBox.textContent = "";
-          banner.textContent = `ผู้สุ่ม: ${pendingName}`;
+          banner.className = "banner rolling";
+          banner.textContent = `กำลังสุ่มผู้สุ่ม: ${roll.name}`;
           return;
         }
 
+        // 2) สุ่มคนเสร็จแล้ว -> ค้างชื่อผู้สุ่มที่ได้ไว้บนแบนเนอร์ทีวี
+        if (roll?.status === "done" && roll.name && !pendingName) {
+          lockedResult = null;
+          resultBox.textContent = "";
+          banner.className = "banner";
+          banner.textContent = `ผู้สุ่มคือ: ${roll.name}`;
+          return;
+        }
+
+        // 3) แอดมินกดยืนยันคิวแล้ว -> แสดงชื่อผู้สุ่ม
+        if (pendingName) {
+          resultBox.textContent = "";
+          banner.className = "banner";
+          banner.textContent = `ผู้สุ่มคือ: ${pendingName}`;
+          return;
+        }
+
+        // 4) ค้างผลรอบล่าสุดให้ถ่ายรูป
         if (lockedResult && renderResult(lockedResult, room.letterOwners)) {
           return;
         }
@@ -334,6 +363,7 @@
           return;
         }
 
+        banner.className = "banner";
         banner.textContent = "กำลังโหลด";
       });
     </script>

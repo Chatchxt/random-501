@@ -5,207 +5,346 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Play - จับฉลาก ม.5/1</title>
     <style>
+      :root {
+        --sakura: #f48fb1;
+        --sakura-soft: #fdf4f7;
+        --sakura-border: #f3d5e0;
+        --matcha: #b7e4c7;
+        --matcha-dark: #14452f;
+        --ink: #2d3138;
+        --plum: #5c2a3e;
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
         margin: 0;
         min-height: 100vh;
         display: grid;
         place-items: center;
-        font-family: system-ui, sans-serif;
-        background: linear-gradient(160deg, #fdf4f7 0%, #effaf4 100%);
-        color: #2d3138;
         padding: 20px;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: linear-gradient(155deg, #fdf4f7 0%, #effaf4 100%);
+        color: var(--ink);
       }
       .card {
-        width: min(460px, 100%);
-        background: #ffffff;
-        border-radius: 24px;
-        padding: 28px;
-        border: 2px solid #f3d5e0;
+        width: min(94vw, 520px);
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 2px solid var(--sakura-border);
+        border-radius: 28px;
+        padding: 24px;
         display: grid;
-        gap: 14px;
-        text-align: center;
-        box-shadow: 0 12px 28px rgba(149, 213, 178, 0.2);
+        gap: 16px;
+        box-shadow: 0 18px 42px rgba(92, 42, 62, 0.12);
       }
-      .actor {
-        font-size: 26px;
-        font-weight: 800;
-        color: #5c2a3e;
-      }
-      .actions {
+      .top-bar {
         display: grid;
-        gap: 10px;
+        grid-template-columns: auto 1fr;
+        gap: 12px;
+        align-items: stretch;
       }
-      button {
-        padding: 16px 20px;
-        font-size: 20px;
-        font-weight: 800;
-        border: 0;
-        border-radius: 16px;
-        background: #f48fb1;
-        color: #4a192c;
-        cursor: pointer;
-      }
-      button.random-btn {
-        padding: 13px 18px;
+      .random-btn {
+        min-width: 118px;
+        padding: 14px 18px;
+        border-radius: 18px;
+        border: 2px solid #95d5b2;
+        background: linear-gradient(180deg, #d8f3dc 0%, #b7e4c7 100%);
+        color: var(--matcha-dark);
         font-size: 17px;
-        background: #d8f3dc;
-        color: #14452f;
-        border: 1.5px solid #95d5b2;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        cursor: pointer;
+        box-shadow: 0 6px 0 #8cc5a3;
+        transition:
+          transform 0.08s ease,
+          box-shadow 0.08s ease,
+          opacity 0.15s ease;
+      }
+      .random-btn:active:not(:disabled) {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 #8cc5a3;
+      }
+      .actor-box {
+        display: grid;
+        align-content: center;
+        gap: 2px;
+        padding: 12px 16px;
+        border-radius: 18px;
+        border: 2px solid #bfd7ea;
+        background: #f6fbff;
+        text-align: center;
+      }
+      .actor-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #5b7b94;
+      }
+      .actor-name {
+        font-size: 19px;
+        font-weight: 800;
+        color: var(--plum);
+        line-height: 1.25;
+        word-break: break-word;
+      }
+      .actor-box.is-ready {
+        border-color: #f48fb1;
+        background: #fff5f8;
+      }
+      .spin-btn {
+        width: 100%;
+        min-height: 132px;
+        padding: 24px 20px;
+        border-radius: 24px;
+        border: 2.5px solid #e57399;
+        background: linear-gradient(180deg, #f8bbd0 0%, #f48fb1 100%);
+        color: #4a192c;
+        font-size: 36px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        cursor: pointer;
+        box-shadow: 0 8px 0 #c95b82;
+        transition:
+          transform 0.08s ease,
+          box-shadow 0.08s ease,
+          opacity 0.15s ease;
+      }
+      .spin-btn:active:not(:disabled) {
+        transform: translateY(5px);
+        box-shadow: 0 3px 0 #c95b82;
       }
       button:disabled {
         opacity: 0.5;
         cursor: not-allowed;
+        box-shadow: none;
       }
-      .status {
-        font-size: 15px;
-        color: #2d6a4f;
+      .footer-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        color: #6b7280;
+        padding: 0 4px;
+      }
+      .pill {
+        background: var(--sakura-soft);
+        border: 1px solid var(--sakura-border);
+        color: var(--plum);
+        padding: 5px 12px;
+        border-radius: 999px;
         font-weight: 700;
-        min-height: 22px;
+      }
+      .status-text {
+        min-height: 20px;
+        font-size: 13px;
+        text-align: center;
+        color: #2d6a4f;
+        font-weight: 600;
+      }
+      @media (max-width: 460px) {
+        .top-bar {
+          grid-template-columns: 1fr;
+        }
+        .random-btn {
+          width: 100%;
+        }
+        .spin-btn {
+          min-height: 116px;
+          font-size: 32px;
+        }
       }
     </style>
   </head>
   <body>
     <div class="card">
-      <div id="actorName" class="actor">รอแอดมินยืนยันคิว</div>
-      <div class="actions">
-        <button id="randomBtn" class="random-btn" type="button" disabled>
-          Random สลับช่องวงล้อ
+      <div class="top-bar">
+        <button id="shuffleBtn" class="random-btn" type="button" disabled>
+          random
         </button>
-        <button id="spinBtn" type="button" disabled>กดสุ่มวงล้อ</button>
+        <div id="actorBox" class="actor-box">
+          <div class="actor-label">ผู้สุ่มรอบนี้</div>
+          <div id="actorName" class="actor-name">กำลังดึงข้อมูล</div>
+        </div>
       </div>
-      <div id="statusText" class="status"></div>
+
+      <button id="spinBtn" class="spin-btn" type="button" disabled>สุ่ม</button>
+
+      <div class="footer-meta">
+        <span id="remInfo" class="pill">จำนวนของขวัญที่เหลือ 0 ชิ้น</span>
+        <span id="lastInfo">พร้อมซิงก์</span>
+      </div>
+      <div id="statusText" class="status-text"></div>
     </div>
 
     <script type="module">
       import {
         ref,
         onValue,
+        set,
         update,
       } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
       import { db } from "./firebase-config.js";
-      import { ROOM_ID, getOwnerName } from "./shared.js";
+      import {
+        ROOM_ID,
+        createInitialRoomState,
+        getOwnerName,
+      } from "./shared.js";
 
       const roomRef = ref(db, `rooms/${ROOM_ID}`);
-      const actorNameEl = document.getElementById("actorName");
-      const randomBtn = document.getElementById("randomBtn");
+      const shuffleBtn = document.getElementById("shuffleBtn");
       const spinBtn = document.getElementById("spinBtn");
+      const actorBox = document.getElementById("actorBox");
+      const actorNameEl = document.getElementById("actorName");
+      const remInfo = document.getElementById("remInfo");
+      const lastInfo = document.getElementById("lastInfo");
       const statusText = document.getElementById("statusText");
 
       let latestRoom = null;
-      let statusOverride = "";
+      let isShuffling = false;
+      let isSpinningSubmit = false;
 
-      function shuffleArray(list) {
-        const arr = [...list];
-        for (let i = arr.length - 1; i > 0; i--) {
+      function shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
-          [arr[i], arr[j]] = [arr[j], arr[i]];
+          [copy[i], copy[j]] = [copy[j], copy[i]];
         }
-        return arr;
+        return copy;
       }
 
-      function getOrderedPool(room) {
-        const remaining = room?.remainingLetters || [];
-        const remSet = new Set(remaining);
-        const customOrder = Array.isArray(room?.wheelOrder)
-          ? room.wheelOrder
-          : [];
-        const ordered = customOrder.filter((x) => remSet.has(x));
-        const seen = new Set(ordered);
-        remaining.forEach((x) => {
-          if (!seen.has(x)) ordered.push(x);
-        });
-        return ordered;
-      }
+      onValue(roomRef, async (snap) => {
+        const room = snap.val();
+        if (!room) {
+          await set(roomRef, createInitialRoomState());
+          return;
+        }
+        latestRoom = room;
 
-      onValue(roomRef, (snap) => {
-        latestRoom = snap.val();
-        const pending = latestRoom?.pendingActor?.name;
-        const spinning = latestRoom?.activeSpin?.status === "spinning";
-        const pool = getOrderedPool(latestRoom);
+        const actor = room.pendingActor?.name || "";
+        const remainingLetters = room.remainingLetters || [];
+        const isSpinning = room.activeSpin?.status === "spinning";
 
-        actorNameEl.textContent = pending
-          ? `คิวของ: ${pending}`
-          : "รอแอดมินยืนยันคิว";
-        randomBtn.disabled = spinning || pool.length < 2;
-        spinBtn.disabled = !pending || spinning || pool.length === 0;
-
-        if (statusOverride) {
-          statusText.textContent = statusOverride;
+        if (actor) {
+          actorNameEl.textContent = actor;
+          actorBox.classList.add("is-ready");
         } else {
-          statusText.textContent = pool.length
-            ? `ซองคงเหลือ ${pool.length} ซอง`
-            : "หมดซองแล้ว";
+          actorNameEl.textContent = "กำลังดึงข้อมูล";
+          actorBox.classList.remove("is-ready");
+        }
+
+        remInfo.textContent = `จำนวนของขวัญคงเหลือ ${remainingLetters.length} ชิ้น`;
+
+        const latestHist = room.history?.[0];
+        lastInfo.textContent = latestHist
+          ? `ล่าสุด: ${latestHist.actorName} → ${latestHist.winner}`
+          : "ยังไม่เคยสุ่ม";
+
+        const hasPool = remainingLetters.length > 0;
+        shuffleBtn.disabled = !hasPool || isSpinning || isShuffling;
+        spinBtn.disabled = !actor || !hasPool || isSpinning || isSpinningSubmit;
+
+        if (isSpinning) {
+          statusText.textContent = `${room.activeSpin.actorName}...กำลังสุ่ม`;
+        } else if (!actor) {
+          statusText.textContent = "กำลังดึงข้อมูล";
+        } else if (!remainingLetters.length) {
+          statusText.textContent = "ของขวัญถูกสุ่มครบแล้ว";
+        } else if (!isShuffling && !isSpinningSubmit) {
+          statusText.textContent = "";
         }
       });
 
-      randomBtn.addEventListener("click", async () => {
-        if (!latestRoom) return;
-        const pool = getOrderedPool(latestRoom);
-        if (pool.length < 2) return;
+      shuffleBtn.addEventListener("click", async () => {
+        if (!latestRoom || isShuffling) return;
+        const basePool = latestRoom.remainingLetters?.length
+          ? latestRoom.remainingLetters
+          : latestRoom.letters || [];
+        if (!basePool.length) return;
 
-        const shuffled = shuffleArray(pool);
-        const shuffleSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        statusOverride = "สับลำดับวงล้อบนทีวีแล้ว!";
-        statusText.textContent = statusOverride;
-
-        await update(roomRef, {
-          wheelOrder: shuffled,
-          shuffleSeed,
-          updatedAt: Date.now(),
-        });
-
-        setTimeout(() => {
-          statusOverride = "";
-          const poolNow = getOrderedPool(latestRoom);
-          statusText.textContent = poolNow.length
-            ? `ซองคงเหลือ ${poolNow.length} ซอง`
-            : "หมดซองแล้ว";
-        }, 1600);
+        isShuffling = true;
+        shuffleBtn.disabled = true;
+        try {
+          const nextOrder = shuffleArray(basePool);
+          const shuffleSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          latestRoom = { ...latestRoom, wheelOrder: nextOrder, shuffleSeed };
+          await update(roomRef, {
+            wheelOrder: nextOrder,
+            shuffleSeed,
+            updatedAt: Date.now(),
+          });
+          statusText.textContent = "สลับช่องวงล้อแล้ว";
+        } finally {
+          isShuffling = false;
+          const poolLeft = (latestRoom.remainingLetters || []).length > 0;
+          const spinning = latestRoom.activeSpin?.status === "spinning";
+          shuffleBtn.disabled = !poolLeft || spinning;
+        }
       });
 
       spinBtn.addEventListener("click", async () => {
-        if (!latestRoom?.pendingActor?.name) return;
-        const pool = getOrderedPool(latestRoom);
-        if (!pool.length) return;
-
-        const actorName = latestRoom.pendingActor.name;
-        const winner = pool[Math.floor(Math.random() * pool.length)];
-        const owner = getOwnerName(winner, latestRoom.letterOwners);
-        const durationMs = Number(latestRoom.settings?.durationMs) || 4500;
+        if (!latestRoom || isSpinningSubmit) return;
+        const actor = latestRoom.pendingActor?.name;
         const noRepeat = latestRoom.settings?.noRepeat !== false;
-        const spinId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const pool = noRepeat
+          ? latestRoom.remainingLetters || []
+          : latestRoom.letters || [];
+        if (!actor || !pool.length) return;
 
-        const nextRemaining = noRepeat
-          ? pool.filter((x) => x !== winner)
-          : pool;
-        const basePeople =
-          latestRoom.remainingPeople || latestRoom.people || [];
-        const nextRemainingPeople = noRepeat
-          ? basePeople.filter((p) => p !== actorName)
-          : basePeople;
+        isSpinningSubmit = true;
+        spinBtn.disabled = true;
 
-        const nextHistory = [
-          { actorName, winner, owner, at: Date.now() },
-          ...(latestRoom.history || []),
-        ];
+        try {
+          const winner = pool[Math.floor(Math.random() * pool.length)];
+          const owner = getOwnerName(winner, latestRoom.letterOwners || {});
+          const durationMs = Number(latestRoom.settings?.durationMs) || 4500;
+          const startedAt = Date.now();
+          const spinId = `${startedAt}-${Math.random().toString(36).slice(2, 6)}`;
 
-        statusOverride = "";
-        await update(roomRef, {
-          pendingActor: null,
-          remainingLetters: nextRemaining,
-          remainingPeople: nextRemainingPeople,
-          history: nextHistory,
-          activeSpin: {
+          const nextRemainingLetters = noRepeat
+            ? (latestRoom.remainingLetters || []).filter((x) => x !== winner)
+            : latestRoom.remainingLetters || [];
+
+          const nextRemainingPeople = noRepeat
+            ? (latestRoom.remainingPeople || []).filter((x) => x !== actor)
+            : latestRoom.remainingPeople || [];
+
+          const newEntry = {
             spinId,
-            actorName,
+            actorName: actor,
             winner,
             owner,
-            durationMs,
-            status: "spinning",
-            startedAt: Date.now(),
-          },
-          updatedAt: Date.now(),
-        });
+            at: startedAt,
+          };
+
+          const nextHistory = [newEntry, ...(latestRoom.history || [])];
+
+          await update(roomRef, {
+            activeSpin: {
+              spinId,
+              status: "spinning",
+              actorName: actor,
+              winner,
+              owner,
+              durationMs,
+              startedAt,
+            },
+            remainingLetters: nextRemainingLetters,
+            remainingPeople: nextRemainingPeople,
+            pendingActor: null,
+            history: nextHistory,
+            updatedAt: Date.now(),
+          });
+
+          statusText.textContent = `ส่งผลหมุนให้ ${actor} แล้ว`;
+        } finally {
+          isSpinningSubmit = false;
+        }
       });
     </script>
   </body>

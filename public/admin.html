@@ -83,6 +83,11 @@
         border-radius: 10px;
         font-weight: 700;
       }
+      .live-tag.rolling {
+        background: #fff0f5;
+        color: #9d174d;
+        border: 1px solid #f48fb1;
+      }
       .absent-list {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -174,6 +179,10 @@
         background: #ffd6e0;
         color: #7f1d1d;
         border: 1px solid #f48fb1;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
       }
     </style>
   </head>
@@ -293,6 +302,7 @@
       const lockErr = document.getElementById("lockErr");
       const queueSelect = document.getElementById("queueSelect");
       const randomPersonBtn = document.getElementById("randomPersonBtn");
+      const confirmQueueBtn = document.getElementById("confirmQueueBtn");
       const liveQueueStatus = document.getElementById("liveQueueStatus");
       const absentList = document.getElementById("absentList");
       const historyEl = document.getElementById("history");
@@ -302,11 +312,19 @@
       const durationInput = document.getElementById("durationMs");
       const noRepeatInput = document.getElementById("noRepeat");
 
+      const PERSON_ROLL_MS = 5000;
+
       let currentRoom = null;
       let isEditing = false;
       let durationDirty = false;
       let finishSpinTimer = null;
       let scheduledSpinId = null;
+      let rollInterval = null;
+      let rollTimeout = null;
+      let isRollingPerson = false;
+      let rollingLabel = "";
+      let lastHandledSpinId = null;
+      let linkedOwnerNote = "";
 
       function showAdmin() {
         sessionStorage.setItem("admin_unlocked", "1");
@@ -341,8 +359,6 @@
         if (defaultIdx !== -1 && DEFAULT_LETTERS[defaultIdx])
           return DEFAULT_LETTERS[defaultIdx];
 
-        if (person.includes("ครูเดียร์")) return "ม2";
-        if (person.includes("ครูชุน")) return "ช2";
         return null;
       }
 
@@ -493,6 +509,28 @@
         });
       }
 
+      function updateQueueStatusText(data) {
+        const spin = data?.activeSpin;
+        const pending = data?.pendingActor?.name;
+        const spinning = spin?.status === "spinning";
+
+        if (isRollingPerson) {
+          liveQueueStatus.className = "live-tag rolling";
+          liveQueueStatus.textContent = `กำลังสุ่มคนบนทีวี (10 วิ): ${rollingLabel}`;
+          return;
+        }
+
+        liveQueueStatus.className = "live-tag";
+        const base = spinning
+          ? `กำลังหมุนให้ ${spin.actorName}...`
+          : pending
+            ? `บนทีวีตอนนี้: ${pending} (พร้อมกดสุ่ม)`
+            : "บนทีวีตอนนี้: ยังไม่ได้ยืนยันคิว";
+        liveQueueStatus.textContent = linkedOwnerNote
+          ? `${base} • ${linkedOwnerNote}`
+          : base;
+      }
+
       onValue(
         roomRef,
         async (snap) => {
@@ -534,24 +572,50 @@
 
           renderAbsentCheckboxes(rosterPeople, absentSet);
 
-          const prevSelected = queueSelect.value;
-          queueSelect.innerHTML = eligiblePeople
-            .map((p) => `<option value="${p}">${p}</option>`)
-            .join("");
-          if (eligiblePeople.includes(prevSelected))
-            queueSelect.value = prevSelected;
-          randomPersonBtn.disabled = eligiblePeople.length === 0;
-
-          const pending = data.pendingActor?.name;
-          const spinning = spin?.status === "spinning";
-          liveQueueStatus.textContent = spinning
-            ? `กำลังหมุนให้ ${spin.actorName}...`
-            : pending
-              ? `บนทีวีตอนนี้: ${pending} (พร้อมกดสุ่ม)`
-              : "บนทีวีตอนนี้: ยังไม่ได้ยืนยันคิว";
-
           const ownersMap = data.letterOwners || {};
           const hist = data.history || [];
+          const latestSpin = spin?.status === "done" ? spin : hist[0];
+          const latestKey =
+            spin?.status === "done"
+              ? `spin:${spin.spinId || spin.finishedAt || ""}`
+              : hist[0]
+                ? `hist:${hist[0].at || ""}:${hist[0].actorName}:${hist[0].winner}`
+                : null;
+
+          let linkedCandidate = null;
+          if (
+            !isRollingPerson &&
+            latestKey &&
+            latestKey !== lastHandledSpinId &&
+            latestSpin?.winner
+          ) {
+            lastHandledSpinId = latestKey;
+            const giftOwner =
+              latestSpin.owner || getOwnerName(latestSpin.winner, ownersMap);
+            if (giftOwner && eligiblePeople.includes(giftOwner)) {
+              linkedCandidate = giftOwner;
+              linkedOwnerNote = `ลิงก์เจ้าของของขวัญ: ${giftOwner}`;
+            } else {
+              linkedOwnerNote = "";
+            }
+          }
+
+          if (!isRollingPerson) {
+            const prevSelected = queueSelect.value;
+            queueSelect.innerHTML = eligiblePeople
+              .map((p) => `<option value="${p}">${p}</option>`)
+              .join("");
+            if (linkedCandidate) {
+              queueSelect.value = linkedCandidate;
+            } else if (eligiblePeople.includes(prevSelected)) {
+              queueSelect.value = prevSelected;
+            }
+            randomPersonBtn.disabled = eligiblePeople.length === 0;
+            confirmQueueBtn.disabled = eligiblePeople.length === 0;
+          }
+
+          updateQueueStatusText(data);
+
           histCount.textContent = hist.length;
           historyEl.innerHTML = hist
             .map((h) => {
@@ -601,16 +665,96 @@
         persistDurationAndRepeat().catch(() => {});
       });
 
-      randomPersonBtn.addEventListener("click", () => {
+      randomPersonBtn.addEventListener("click", async () => {
+        if (isRollingPerson) return;
         const eligible = getEligiblePeople(currentRoom);
         if (!eligible.length) return;
-        const candidates =
-          eligible.length > 1
-            ? eligible.filter((p) => p !== queueSelect.value)
-            : eligible;
-        const picked =
-          candidates[Math.floor(Math.random() * candidates.length)];
-        queueSelect.value = picked;
+
+        isRollingPerson = true;
+        linkedOwnerNote = "";
+        randomPersonBtn.disabled = true;
+        confirmQueueBtn.disabled = true;
+        randomPersonBtn.textContent = "กำลังสุ่มคน (5s)...";
+
+        const rollId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const startAt = Date.now();
+        const endAt = startAt + PERSON_ROLL_MS;
+        let lastIdx = -1;
+
+        await update(roomRef, {
+          personRoll: {
+            rollId,
+            status: "rolling",
+            name: eligible[0],
+            startedAt: startAt,
+            endAt,
+          },
+          updatedAt: Date.now(),
+        });
+
+        async function tick() {
+          const pool = getEligiblePeople(currentRoom);
+          if (!pool.length) {
+            clearInterval(rollInterval);
+            clearTimeout(rollTimeout);
+            isRollingPerson = false;
+            randomPersonBtn.textContent = "สุ่มคนเข้าคิว";
+            await update(roomRef, { personRoll: null, updatedAt: Date.now() });
+            return;
+          }
+          let idx = Math.floor(Math.random() * pool.length);
+          if (pool.length > 1 && idx === lastIdx) idx = (idx + 1) % pool.length;
+          lastIdx = idx;
+
+          const name = pool[idx];
+          queueSelect.value = name;
+          const leftSec = Math.max(1, Math.ceil((endAt - Date.now()) / 1000));
+          rollingLabel = `${name} (${leftSec}s)`;
+          updateQueueStatusText(currentRoom);
+
+          await update(roomRef, {
+            personRoll: {
+              rollId,
+              status: "rolling",
+              name,
+              startedAt: startAt,
+              endAt,
+            },
+            updatedAt: Date.now(),
+          });
+        }
+
+        await tick();
+        rollInterval = setInterval(() => {
+          tick().catch(() => {});
+        }, 220);
+
+        rollTimeout = setTimeout(async () => {
+          clearInterval(rollInterval);
+          const pool = getEligiblePeople(currentRoom);
+          let picked = queueSelect.value;
+          if (pool.length) {
+            const candidates =
+              pool.length > 1 ? pool.filter((p) => p !== picked) : pool;
+            picked = candidates[Math.floor(Math.random() * candidates.length)];
+            queueSelect.value = picked;
+          }
+          isRollingPerson = false;
+          rollingLabel = "";
+          randomPersonBtn.textContent = "สุ่มคนเข้าคิว";
+          randomPersonBtn.disabled = pool.length === 0;
+          confirmQueueBtn.disabled = pool.length === 0;
+
+          await update(roomRef, {
+            personRoll: {
+              rollId,
+              status: "done",
+              name: picked,
+              finishedAt: Date.now(),
+            },
+            updatedAt: Date.now(),
+          });
+        }, PERSON_ROLL_MS);
       });
 
       document
@@ -618,20 +762,25 @@
         .addEventListener("click", async () => {
           clearTimeout(finishSpinTimer);
           scheduledSpinId = null;
-          await update(roomRef, { activeSpin: null, updatedAt: Date.now() });
-        });
-
-      document
-        .getElementById("confirmQueueBtn")
-        .addEventListener("click", async () => {
-          if (durationDirty) await persistDurationAndRepeat();
-          const name = queueSelect.value;
-          if (!name) return;
           await update(roomRef, {
-            pendingActor: { name, confirmedAt: Date.now() },
+            activeSpin: null,
+            personRoll: null,
             updatedAt: Date.now(),
           });
         });
+
+      confirmQueueBtn.addEventListener("click", async () => {
+        if (isRollingPerson) return;
+        if (durationDirty) await persistDurationAndRepeat();
+        const name = queueSelect.value;
+        if (!name) return;
+        linkedOwnerNote = "";
+        await update(roomRef, {
+          pendingActor: { name, confirmedAt: Date.now() },
+          personRoll: null,
+          updatedAt: Date.now(),
+        });
+      });
 
       ["peopleArea", "ownersArea"].forEach((id) => {
         document.getElementById(id).addEventListener("focus", () => {
@@ -691,6 +840,8 @@
               : Number(currentRoom?.settings?.durationMs) || 4500;
           const nr = noRepeatInput.checked;
           durationDirty = false;
+          lastHandledSpinId = null;
+          linkedOwnerNote = "";
           await set(
             roomRef,
             createInitialRoomState(pin, dur, nr, DEFAULT_LETTER_OWNERS),
@@ -722,7 +873,14 @@
             adminPin,
             null,
           );
-          await update(roomRef, { ...payload, history: [], activeSpin: null });
+          lastHandledSpinId = null;
+          linkedOwnerNote = "";
+          await update(roomRef, {
+            ...payload,
+            history: [],
+            activeSpin: null,
+            personRoll: null,
+          });
           alert("ล้างประวัติและซิงก์รายชื่อใหม่แล้ว");
         });
     </script>
