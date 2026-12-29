@@ -97,6 +97,8 @@ export const DEFAULT_LETTER_OWNERS = {
   ),
   ม2: "ครูเดียร์",
   ช2: "ครูชุน",
+  อ3: "ครูเนย",
+  ร3: "ครูกวาง",
 };
 
 export function getOwnerName(letter, ownersMap = {}) {
